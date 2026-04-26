@@ -26,7 +26,7 @@ program
   .command('start')
   .description('Start the Clawd Cursor agent')
   .option('--port <port>', 'API server port', '3847')
-  .option('--provider <provider>', 'AI provider (anthropic|openai|ollama|kimi)', 'anthropic')
+  .option('--provider <provider>', 'AI provider (anthropic|openai|ollama|kimi)', process.env.AI_PROVIDER || 'anthropic')
   .option('--model <model>', 'Vision model to use')
   .option('--api-key <key>', 'AI provider API key')
   .option('--debug', 'Save screenshots to debug/ folder (off by default)')
@@ -38,10 +38,10 @@ program
         port: parseInt(opts.port),
       },
       ai: {
-        provider: opts.provider as any,
+        provider: (opts.provider || process.env.AI_PROVIDER || 'anthropic') as any,
         apiKey: opts.apiKey || process.env.AI_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || '',
-        model: opts.model || DEFAULT_CONFIG.ai.model,
-        visionModel: opts.model || DEFAULT_CONFIG.ai.visionModel,
+        model: opts.model || ((process.env.AI_PROVIDER === 'ollama') ? 'qwen2.5:7b' : DEFAULT_CONFIG.ai.model),
+        visionModel: opts.model || ((process.env.AI_PROVIDER === 'ollama') ? 'llava:13b' : DEFAULT_CONFIG.ai.visionModel),
       },
       debug: opts.debug || false,
     };

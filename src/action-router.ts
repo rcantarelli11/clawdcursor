@@ -213,12 +213,18 @@ export class ActionRouter {
 
     try {
       if (PLATFORM === 'darwin') {
-        // macOS: Use Spotlight (Cmd+Space)
-        await this.desktop.keyPress('Super+ '); // Cmd+Space
-        await this.delay(400);
-        await this.desktop.typeText(searchTerm);
-        await this.delay(600);
-        await this.desktop.keyPress('Return');
+        // macOS: Use `open -a` for reliable app launch (no Spotlight timing issues)
+        const { execSync } = require('child_process');
+        try {
+          execSync(`open -a "${searchTerm}"`, { timeout: 5000 });
+        } catch {
+          // Fallback to Spotlight if `open -a` fails
+          await this.desktop.keyPress('Super+Space');
+          await this.delay(400);
+          await this.desktop.typeText(searchTerm);
+          await this.delay(600);
+          await this.desktop.keyPress('Return');
+        }
       } else {
         // Windows: Use Start Menu (Win key)
         await this.desktop.keyPress('Super');

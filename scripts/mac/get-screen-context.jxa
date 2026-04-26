@@ -1,0 +1,117 @@
+// get-screen-context.jxa — Get accessibility context of focused app on macOS
+// Usage: osascript -l JavaScript get-screen-context.jxa [-FocusedProcessId PID] [-MaxDepth N]
+'use strict';
+
+function run(argv) {
+  const SE = Application('System Events');
+  SE.includeStandardAdditions = true;
+
+  // Parse args
+  let focusedPid = null;
+  let maxDepth = 2;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '-FocusedProcessId' && argv[i + 1]) {
+      focusedPid = parseInt(argv[i + 1], 10);
+      i++;
+    } else if (argv[i] === '-MaxDepth' && argv[i + 1]) {
+      maxDepth = parseInt(argv[i + 1], 10);
+      i++;
+    }
+  }
+
+  // Get the frontmost process
+  let proc;
+  if (focusedPid) {
+    try {
+      const procs = SE.processes.whose({ unixId: focusedPid });
+      if (procs.length > 0) proc = procs[0];
+    } catch (e) { /* fall through */ }
+  }
+
+  if (!proc) {
+    try {
+      const frontProcs = SE.processes.whose({ frontmost: true });
+      if (frontProcs.length > 0) proc = frontProcs[0];
+    } catch (e) {
+      return JSON.stringify({ error: 'No frontmost process found' });
+    }
+  }
+
+  if (!proc) {
+    return JSON.stringify({ error: 'Could not find target process' });
+  }
+
+  const result = {
+    processName: '',
+    processId: 0,
+    windowTitle: '',
+    elements: []
+  };
+
+  try {
+    result.processName = proc.name();
+    result.processId = proc.unixId();
+  } catch (e) { /* ignore */ }
+
+  // Get frontmost window
+  let win;
+  try {
+    const windows = proc.windows();
+    if (windows.length > 0) {
+      win = windows[0];
+      try { result.windowTitle = win.name(); } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+
+  // Crawl UI elements
+  function crawlElement(el, depth) {
+    if (depth > maxDepth) return null;
+    const item = {};
+    try { item.role = el.role(); } catch (e) { item.role = 'unknown'; }
+    try { item.name = el.name() || ''; } catch (e) { item.name = ''; }
+    try { item.title = el.title() || ''; } catch (e) { /* skip */ }
+    try { item.value = String(el.value() || ''); } catch (e) { /* skip */ }
+    try { item.description = el.description() || ''; } catch (e) { /* skip */ }
+    try {
+      const pos = el.position();
+      const sz = el.size();
+      if (pos && sz) {
+        item.bounds = { x: pos[0], y: pos[1], width: sz[0], height: sz[1] };
+      }
+    } catch (e) { /* skip */ }
+    try { item.enabled = el.enabled(); } catch (e) { /* skip */ }
+    try { item.focused = el.focused(); } catch (e) { /* skip */ }
+
+    // Recurse into children
+    if (depth < maxDepth) {
+      try {
+        const children = el.uiElements();
+        if (children && children.length > 0) {
+          item.children = [];
+          const limit = Math.min(children.length, 50); // cap to avoid huge trees
+          for (let i = 0; i < limit; i++) {
+            const child = crawlElement(children[i], depth + 1);
+            if (child) item.children.push(child);
+          }
+        }
+      } catch (e) { /* no children */ }
+    }
+
+    return item;
+  }
+
+  // Crawl from window or process root
+  const root = win || proc;
+  try {
+    const elements = root.uiElements();
+    const limit = Math.min(elements.length, 50);
+    for (let i = 0; i < limit; i++) {
+      const el = crawlElement(elements[i], 0);
+      if (el) result.elements.push(el);
+    }
+  } catch (e) {
+    result.error = 'Failed to crawl UI elements: ' + String(e);
+  }
+
+  return JSON.stringify(result);
+}

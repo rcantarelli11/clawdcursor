@@ -48,7 +48,7 @@ export const PROVIDERS: Record<string, ProviderProfile> = {
     baseUrl: 'http://localhost:11434/v1',
     authHeader: () => ({}),
     textModel: 'qwen2.5:7b',
-    visionModel: 'qwen2.5:7b', // no vision model locally by default
+    visionModel: 'llava:13b', // local vision model
     openaiCompat: true,
     computerUse: false,
   },
@@ -70,7 +70,7 @@ export function detectProvider(apiKey: string, explicitProvider?: string): strin
   if (explicitProvider && PROVIDERS[explicitProvider]) return explicitProvider;
 
   if (!apiKey) return 'ollama'; // No key = local mode
-  if (apiKey.startsWith('sk-ant-')) return 'anthropic';
+  if (apiKey.startsWith('sk-ant')) return 'anthropic';
   if (apiKey.startsWith('sk-') && apiKey.length > 60) return 'kimi'; // Kimi keys are longer than OpenAI
   if (apiKey.startsWith('sk-')) return 'openai';
 

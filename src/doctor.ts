@@ -127,7 +127,7 @@ export async function runDoctor(opts: {
   }
 
   // Test vision model (Layer 3)
-  if (apiKey) {
+  if (apiKey || providerKey === 'ollama') {
     console.log(`   Testing ${visionModel} (vision)...`);
     const visionResult = await testModel(provider, apiKey, visionModel, false); // text-only test is enough to verify API access
     if (visionResult.ok) {

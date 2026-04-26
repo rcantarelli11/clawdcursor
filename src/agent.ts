@@ -62,7 +62,7 @@ export class Agent {
     this.safety = new SafetyLayer(config);
     this.a11y = new AccessibilityBridge();
     this.router = new ActionRouter(this.a11y, this.desktop);
-    this.hasApiKey = !!(config.ai.apiKey && config.ai.apiKey.length > 0);
+    this.hasApiKey = !!(config.ai.apiKey && config.ai.apiKey.length > 0) || config.ai.provider === 'ollama';
 
     if (!this.hasApiKey) {
       console.log(`⚡ Running in offline mode (no API key). Local parser + action router only.`);
